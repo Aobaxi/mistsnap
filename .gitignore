@@ -1,0 +1,15 @@
+/bin/
+/obj/
+/out/
+/dist/
+/.vs/
+*.user
+*.suo
+*.bak
+*.ini
+*.exe
+*.zip
+*.pdb
+*.tmp
+last-error.txt
+ui-test.txt

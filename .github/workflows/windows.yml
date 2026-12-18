@@ -1,0 +1,20 @@
+name: Windows build and checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile and run isolated tests
+        shell: powershell
+        run: .\build.ps1 -OutputDir "$env:RUNNER_TEMP\mist-build"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MistSnap-Windows
+          path: ${{ runner.temp }}/mist-build/release/
+          if-no-files-found: error
