@@ -723,6 +723,32 @@ partial class Mist : Window
             var crop = new CroppedBitmap(src, p);
             if (ink.Children.Count == 0)
                 return crop;
+            // Mask previews use display coordinates and can be rounded by the
+            // desktop's DPI. Composite only the original integer pixel areas.
+            var previews = new System.Collections.Generic.List<MaskLayer>();
+            foreach (UIElement child in ink.Children)
+            {
+                var mask = child as MaskLayer;
+                if (mask != null)
+                    previews.Add(mask);
+            }
+            if (previews.Count == ink.Children.Count)
+                return Composite(crop, p, false);
+
+            try
+            {
+                foreach (var mask in previews)
+                    mask.Opacity = 0;
+                return Composite(crop, p, true);
+            }
+            finally
+            {
+                foreach (var mask in previews)
+                    mask.Opacity = 1;
+            }
+        }
+        BitmapSource Composite(BitmapSource crop, Int32Rect p, bool drawAnnotations)
+        {
             paper.Measure(new Size(Width, Height));
             paper.Arrange(new Rect(0, 0, Width, Height));
             paper.UpdateLayout();
@@ -730,11 +756,15 @@ partial class Mist : Window
             using (var g = v.RenderOpen())
             {
                 g.DrawImage(crop, new Rect(0, 0, p.Width, p.Height));
-                var brush =
-                    new VisualBrush(ink) { ViewboxUnits = BrushMappingMode.Absolute,
-                                           Viewbox = new Rect(p.X / k, p.Y / k, p.Width / k, p.Height / k),
-                                           Stretch = Stretch.Fill, AutoLayoutContent = false };
-                g.DrawRectangle(brush, null, new Rect(0, 0, p.Width, p.Height));
+                if (drawAnnotations)
+                {
+                    var brush = new VisualBrush(ink) {
+                        ViewboxUnits = BrushMappingMode.Absolute,
+                        Viewbox = new Rect(p.X / k, p.Y / k, p.Width / k, p.Height / k),
+                        Stretch = Stretch.Fill, AutoLayoutContent = false
+                    };
+                    g.DrawRectangle(brush, null, new Rect(0, 0, p.Width, p.Height));
+                }
                 ExportMasks(g, p);
             }
             var bmp = new RenderTargetBitmap(p.Width, p.Height, 96, 96, PixelFormats.Pbgra32);

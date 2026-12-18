@@ -509,9 +509,26 @@ partial class Mist
                         Require(masked[i] == 27 && masked[i + 1] == 24 && masked[i + 2] == 23 &&
                                     masked[i + 3] == 255,
                                 "opaque coverage");
-                    else
-                        Require(data[i] == masked[i], "unselected content");
+                    else if (data[i] != masked[i] || data[i + 1] != masked[i + 1] ||
+                             data[i + 2] != masked[i + 2] || data[i + 3] != masked[i + 3])
+                        throw new Exception("unselected content at " + x + "," + y +
+                                            " outside mask " + rect);
                 }
+
+            // Simulate preview rounding at fractional display scales. The preview
+            // must never change the exported pixels, even with other marks.
+            var preview = (MaskLayer)shot.ink.Children[0];
+            var annotation = new Rectangle { Width = 12, Height = 12, Fill = Brushes.Red };
+            Put(shot.ink, annotation, 42, 48);
+            var annotated = OcrPixels(shot.Result(), out w, out h);
+            Require(annotated[(16 * w + 18) * 4 + 2] == 255 && annotated[(16 * w + 18) * 4] == 0,
+                    "annotation beside mask");
+            preview.RenderTransform = new TranslateTransform(-0.6, 0.4);
+            var rounded = OcrPixels(shot.Result(), out w, out h);
+            Require(System.Linq.Enumerable.SequenceEqual(annotated, rounded), "mask preview leaked into export");
+            Require(preview.Opacity == 1, "export restores preview");
+            preview.RenderTransform = Transform.Identity;
+            shot.ink.Children.Remove(annotation);
             shot.Undo();
             Require(shot.ink.Children.Count == 0 &&
                         OcrPixels(shot.Result(), out w, out h)[(top * w + left) * 4] == 255,
